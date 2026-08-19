@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>グラウンドゴルフ 公正判定</title>
+<style>
+  :root{
+    --grass-900:#173620;
+    --grass-700:#245C36;
+    --grass-500:#357C49;
+    --field-line:#EDEBD8;
+    --paper:#F7F5EA;
+    --ink:#17281B;
+    --ink-soft:#4B5C4E;
+    --ball-red:#D64545;
+    --ring-gold:#E0A93A;
+    --ok-green:#2E8B4D;
+    --ng-red:#C93636;
+    --radius:18px;
+    --gap:16px;
+    font-size:18px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;background:var(--grass-900);}
+  body{
+    font-family:"Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+    color:var(--ink);
+    display:flex;
+    justify-content:center;
+  }
+  #app{
+    width:100%;
+    max-width:520px;
+    min-height:100vh;
+    background:var(--paper);
+    display:flex;
+    flex-direction:column;
+    position:relative;
+    overflow:hidden;
+  }
+  .screen{display:none;flex-direction:column;flex:1;padding:20px 18px 28px;}
+  .screen.active{display:flex;}
+
+  /* ---- header ---- */
+  .app-header{
+    background:var(--grass-700);
+    color:var(--paper);
+    padding:22px 18px 26px;
+    position:relative;
+  }
+  .app-header h1{margin:0;font-size:1.5rem;letter-spacing:.02em;}
+  .app-header p{margin:6px 0 0;font-size:.85rem;color:#CFE3D3;}
+  .app-header .stripe{
+    position:absolute;left:0;bottom:0;width:100%;height:6px;
+    background:repeating-linear-gradient(90deg,var(--field-line) 0 22px, transparent 22px 40px);
+    opacity:.5;
+  }
+
+  /* ---- buttons ---- */
+  button{font-family:inherit;}
+  .btn{
+    border:none;border-radius:14px;padding:16px 20px;font-size:1.05rem;
+    font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    gap:10px;transition:transform .08s ease;
+  }
+  .btn:active{transform:scale(.97);}
+  .btn-primary{background:var(--ring-gold);color:#3A2A05;}
+  .btn-big{padding:26px;font-size:1.25rem;border-radius:20px;box-shadow:0 6px 0 #A97C1D;}
+  .btn-big:active{box-shadow:0 3px 0 #A97C1D;transform:translateY(3px) scale(1);}
+  .btn-outline{background:transparent;border:2px solid var(--grass-700);color:var(--grass-700);}
+  .btn-ghost{background:transparent;color:var(--ink-soft);text-decoration:underline;padding:10px;font-weight:500;}
+  .btn-danger{background:var(--ng-red);color:#fff;}
+  .btn-row{display:flex;gap:10px;}
+  .btn-row .btn{flex:1;}
+
+  /* ---- home ---- */
+  #screen-home .hero{
+    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:22px;padding:20px 0;
+  }
+  #screen-home .hero-icon{
+    width:120px;height:120px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #4C8B5F, var(--grass-700));
+    display:flex;align-items:center;justify-content:center;box-shadow:inset 0 -6px 14px rgba(0,0,0,.25);
+  }
+  #screen-home .hero-icon svg{width:64px;height:64px;}
+  #screen-home .lead{text-align:center;color:var(--ink-soft);font-size:.95rem;line-height:1.7;max-width:340px;}
+  .home-actions{display:flex;flex-direction:column;gap:12px;width:100%;max-width:340px;}
+  .rule-chip{
+    align-self:center;background:#fff;border:1px solid #DCD8C4;border-radius:999px;
+    padding:8px 16px;font-size:.8rem;color:var(--ink-soft);display:flex;gap:8px;align-items:center;
+  }
+
+  /* ---- camera ---- */
+  #screen-camera{padding:0;background:#0B1A0F;}
+  .cam-wrap{position:relative;flex:1;background:#000;}
+  #video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+  .cam-overlay{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  .level-track{width:170px;height:170px;border-radius:50%;border:3px solid rgba(255,255,255,.55);position:relative;}
+  .level-cross{position:absolute;inset:0;}
+  .level-cross:before,.level-cross:after{content:"";position:absolute;background:rgba(255,255,255,.4);}
+  .level-cross:before{left:50%;top:0;bottom:0;width:1px;}
+  .level-cross:after{top:50%;left:0;right:0;height:1px;}
+  .level-dot{
+    position:absolute;width:34px;height:34px;border-radius:50%;
+    background:var(--ball-red);left:50%;top:50%;
+    transform:translate(-50%,-50%);
+    box-shadow:0 0 0 6px rgba(214,69,69,.25);
+    transition:background .15s ease, box-shadow .15s ease;
+  }
+  .level-dot.ok{background:var(--ok-green);box-shadow:0 0 0 8px rgba(46,139,77,.3);}
+  .level-msg{
+    margin-top:14px;color:#fff;font-weight:700;background:rgba(0,0,0,.4);
+    padding:6px 16px;border-radius:999px;font-size:.9rem;
+  }
+  .cam-topbar{position:absolute;top:0;left:0;right:0;padding:16px;display:flex;justify-content:space-between;
+    background:linear-gradient(rgba(0,0,0,.55),transparent);pointer-events:auto;}
+  .cam-topbar .icon-btn{background:rgba(0,0,0,.4);color:#fff;border:none;border-radius:10px;padding:8px 12px;font-size:.85rem;}
+  .cam-bottombar{position:absolute;bottom:0;left:0;right:0;padding:22px 18px 30px;
+    background:linear-gradient(transparent,rgba(0,0,0,.6));display:flex;justify-content:center;pointer-events:auto;}
+  .shutter{
+    width:78px;height:78px;border-radius:50%;background:#fff;border:6px solid rgba(255,255,255,.4);
+  }
+  .shutter.ready{border-color:var(--ok-green);}
+
+  /* ---- result / editor ---- */
+  #screen-edit .canvas-wrap{position:relative;width:100%;border-radius:var(--radius);overflow:hidden;background:#000;}
+  #photoCanvas{width:100%;display:block;}
+  #overlaySvg{position:absolute;inset:0;width:100%;height:100%;}
+  .tag-toolbar{display:flex;gap:8px;margin:14px 0;}
+  .tag-btn{flex:1;border-radius:12px;border:2px solid transparent;background:#fff;padding:12px;font-weight:700;font-size:.9rem;color:var(--ink-soft);}
+  .tag-btn.active.ring{border-color:var(--ring-gold);color:#8A6512;background:#FFF5DF;}
+  .tag-btn.active.ball{border-color:var(--ball-red);color:#8F2A2A;background:#FDE9E9;}
+  .hint-box{background:#EFEBDA;border-radius:12px;padding:10px 14px;font-size:.82rem;color:var(--ink-soft);margin-bottom:14px;line-height:1.6;}
+  .legend{display:flex;gap:16px;font-size:.78rem;color:var(--ink-soft);margin-bottom:10px;}
+  .legend span{display:flex;align-items:center;gap:6px;}
+  .dot{width:12px;height:12px;border-radius:50%;display:inline-block;}
+  .dot.ring{background:var(--ring-gold);}
+  .dot.ball{background:var(--ball-red);}
+
+  /* ---- verdict ---- */
+  .verdict-card{
+    border-radius:24px;padding:30px 20px;text-align:center;margin:18px 0;
+  }
+  .verdict-card.ok{background:#E4F3E8;border:2px solid var(--ok-green);}
+  .verdict-card.ng{background:#FBE7E7;border:2px solid var(--ng-red);}
+  .verdict-title{font-size:2.1rem;font-weight:800;margin:0 0 6px;}
+  .verdict-card.ok .verdict-title{color:var(--ok-green);}
+  .verdict-card.ng .verdict-title{color:var(--ng-red);}
+  .verdict-sub{font-size:.9rem;color:var(--ink-soft);margin:0;}
+  .metric-row{display:flex;justify-content:center;gap:26px;margin-top:16px;}
+  .metric{text-align:center;}
+  .metric .num{font-size:1.3rem;font-weight:800;}
+  .metric .lbl{font-size:.72rem;color:var(--ink-soft);}
+
+  /* ---- settings ---- */
+  .field{margin-bottom:20px;}
+  .field label{display:block;font-weight:700;font-size:.9rem;margin-bottom:8px;}
+  .seg{display:flex;background:#EFEBDA;border-radius:12px;padding:4px;}
+  .seg button{flex:1;padding:10px;border:none;background:transparent;border-radius:9px;font-weight:700;color:var(--ink-soft);font-size:.85rem;}
+  .seg button.active{background:#fff;color:var(--grass-700);box-shadow:0 1px 3px rgba(0,0,0,.15);}
+  input[type=range]{width:100%;accent-color:var(--grass-700);}
+  .range-val{font-weight:800;color:var(--grass-700);}
+  input[type=number]{width:100%;padding:10px;border-radius:10px;border:1px solid #DCD8C4;font-size:1rem;}
+
+  /* ---- history ---- */
+  .hist-item{background:#fff;border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-left:6px solid var(--ok-green);}
+  .hist-item.ng{border-left-color:var(--ng-red);}
+  .hist-item .h-left{font-size:.85rem;color:var(--ink-soft);}
+  .hist-item .h-result{font-weight:800;}
+  .hist-item.ng .h-result{color:var(--ng-red);}
+  .hist-item .h-result{color:var(--ok-green);}
+  .empty-note{text-align:center;color:var(--ink-soft);font-size:.85rem;margin-top:40px;}
+
+  .topnav{display:flex;align-items:center;gap:10px;margin-bottom:18px;}
+  .topnav .back{background:none;border:none;font-size:1.4rem;color:var(--grass-700);cursor:pointer;padding:4px 8px;}
+  .topnav h2{margin:0;font-size:1.15rem;}
+  .grow{flex:1;}
+  .note{font-size:.78rem;color:var(--ink-soft);text-align:center;margin-top:auto;padding-top:18px;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ HOME ============ -->
+  <section id="screen-home" class="screen active">
+    <div class="app-header">
+      <h1>グラウンドゴルフ 公正判定</h1>
+      <p>「トマリ」をカメラでかんたん・客観判定</p>
+      <div class="stripe"></div>
+    </div>
+    <div class="hero">
+      <div class="hero-icon">
+        <svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="26" stroke="#E0A93A" stroke-width="5"/><circle cx="32" cy="32" r="9" fill="#D64545"/></svg>
+      </div>
+      <p class="lead">底円の真上からスマホをかざすだけ。水平ガイドに合わせて撮影すると、リングとボールの位置関係から自動でトマリを判定します。</p>
+      <div class="rule-chip" id="ruleChip">判定ルール：ボールの50%以上がリング内側</div>
+      <div class="home-actions">
+        <button class="btn btn-primary btn-big" id="btnStart">📷　判定をはじめる</button>
+        <button class="btn btn-outline" id="btnSettings">判定ルールの設定</button>
+        <button class="btn btn-ghost" id="btnHistory">これまでの判定履歴を見る</button>
+      </div>
+    </div>
+    <p class="note">※履歴はこのブラウザを開いている間だけ保存されます</p>
+  </section>
+
+  <!-- ============ CAMERA ============ -->
+  <section id="screen-camera" class="screen">
+    <div class="cam-wrap">
+      <video id="video" playsinline autoplay muted></video>
+      <div class="cam-topbar">
+        <button class="icon-btn" id="btnCamBack">← もどる</button>
+        <button class="icon-btn" id="btnCamHelp">使い方</button>
+      </div>
+      <div class="cam-overlay">
+        <div class="level-track">
+          <div class="level-cross"></div>
+          <div class="level-dot" id="levelDot"></div>
+        </div>
+        <div class="level-msg" id="levelMsg">スマホを底円の真上で水平にしてください</div>
+      </div>
+      <div class="cam-bottombar">
+        <button class="shutter" id="btnShutter" aria-label="撮影"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EDIT / DETECT ============ -->
+  <section id="screen-edit" class="screen">
+    <div class="topnav">
+      <button class="back" id="btnEditBack">←</button>
+      <h2>円の位置を確認</h2>
+    </div>
+    <div class="hint-box">① 下の「リング指定」→ 写真の底円の中心をタップ　② 「ボール指定」→ ボールの中心をタップ　③ ○の外周ハンドルをドラッグして大きさを微調整</div>
+    <div class="legend">
+      <span><i class="dot ring"></i>底円（ホールポスト）</span>
+      <span><i class="dot ball"></i>ボール</span>
+    </div>
+    <div class="tag-toolbar">
+      <button class="tag-btn ring" id="tagRing">① リング指定</button>
+      <button class="tag-btn ball" id="tagBall">② ボール指定</button>
+    </div>
+    <div class="canvas-wrap">
+      <canvas id="photoCanvas"></canvas>
+      <svg id="overlaySvg"></svg>
+    </div>
+    <div class="btn-row" style="margin-top:16px;">
+      <button class="btn btn-outline" id="btnRetake">撮り直す</button>
+      <button class="btn btn-primary" id="btnJudge">この位置で判定する</button>
+    </div>
+  </section>
+
+  <!-- ============ RESULT ============ -->
+  <section id="screen-result" class="screen">
+    <div class="topnav">
+      <button class="back" id="btnResultBack">←</button>
+      <h2>判定結果</h2>
+    </div>
+    <div class="canvas-wrap" style="margin-bottom:6px;">
+      <canvas id="resultCanvas"></canvas>
+    </div>
+    <div class="verdict-card" id="verdictCard">
+      <p class="verdict-title" id="verdictTitle">トマリ</p>
+      <p class="verdict-sub" id="verdictSub">ボールの内側判定基準を満たしています</p>
+      <div class="metric-row">
+        <div class="metric"><div class="num" id="metricPercent">--%</div><div class="lbl">ボールの内包率</div></div>
+        <div class="metric"><div class="num" id="metricRule">--</div><div class="lbl">適用ルール</div></div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-outline" id="btnAdjustAgain">位置を調整し直す</button>
+      <button class="btn btn-primary" id="btnSaveHist">この結果を保存</button>
+    </div>
+    <button class="btn btn-ghost" id="btnNextHole">続けて次のホールを判定する →</button>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="screen-settings" class="screen">
+    <div class="topnav">
+      <button class="back" id="btnSettingsBack">←</button>
+      <h2>判定ルールの設定</h2>
+    </div>
+    <div class="field">
+      <label>判定方式</label>
+      <div class="seg">
+        <button id="segPercent" class="active">内包率で判定</button>
+        <button id="segTouch">接触で判定</button>
+      </div>
+    </div>
+    <div class="field" id="thresholdField">
+      <label>合格ライン：ボールの <span class="range-val" id="thVal">50</span>% 以上がリング内側</label>
+      <input type="range" id="thresholdRange" min="10" max="100" step="5" value="50">
+    </div>
+    <div class="field">
+      <label>ホール番号（任意・履歴表示用）</label>
+      <input type="number" id="holeNumber" min="1" max="18" placeholder="例：1">
+    </div>
+    <button class="btn btn-primary" id="btnSaveSettings">この内容で保存</button>
+  </section>
+
+  <!-- ============ HISTORY ============ -->
+  <section id="screen-history" class="screen">
+    <div class="topnav">
+      <button class="back" id="btnHistBack">←</button>
+      <h2>判定履歴</h2>
+    </div>
+    <div id="histList"></div>
+    <p class="empty-note" id="histEmpty">まだ判定履歴はありません</p>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- state ---------------- */
+  const state = {
+    rule: "percent",       // "percent" | "touch"
+    threshold: 50,
+    holeNumber: "",
+    stream: null,
+    orientationOK: false,
+    lastOrientation: {beta:0, gamma:0},
+    tagMode: "ring",        // which circle a tap will set
+    ring: null,              // {cx,cy,r}
+    ball: null,
+    imgW: 0, imgH: 0,
+    lastVerdict: null,
+    history: []
+  };
+
+  const $ = (id) => document.getElementById(id);
+  function showScreen(id){
+    document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+    $(id).classList.add("active");
+  }
+
+  /* ---------------- rule chip / settings ---------------- */
+  function refreshRuleChip(){
+    $("ruleChip").textContent = state.rule === "percent"
+      ? `判定ルール：ボールの${state.threshold}%以上がリング内側`
+      : `判定ルール：ボールがリングに少しでも接していれば有効`;
+  }
+  $("btnSettings").onclick = ()=>showScreen("screen-settings");
+  $("btnSettingsBack").onclick = ()=>showScreen("screen-home");
+  $("segPercent").onclick = ()=>{
+    state.rule="percent";
+    $("segPercent").classList.add("active"); $("segTouch").classList.remove("active");
+    $("thresholdField").style.display="block";
+  };
+  $("segTouch").onclick = ()=>{
+    state.rule="touch";
+    $("segTouch").classList.add("active"); $("segPercent").classList.remove("active");
+    $("thresholdField").style.display="none";
+  };
+  $("thresholdRange").oninput = (e)=>{ state.threshold = Number(e.target.value); $("thVal").textContent = state.threshold; };
+  $("btnSaveSettings").onclick = ()=>{
+    state.holeNumber = $("holeNumber").value;
+    refreshRuleChip();
+    showScreen("screen-home");
+  };
+
+  /* ---------------- camera ---------------- */
+  let orientationBound = false;
+  function bindOrientation(){
+    if(orientationBound) return;
+    orientationBound = true;
+    window.addEventListener("deviceorientation", onOrientation);
+  }
+  function onOrientation(e){
+    // beta: front/back tilt, gamma: left/right tilt. Flat & screen-up ≈ 0/0.
+    const beta = e.beta || 0, gamma = e.gamma || 0;
+    state.lastOrientation = {beta,gamma};
+    const maxOffset = 45; // degrees mapped to track radius
+    const trackR = 78;
+    const dx = Math.max(-1, Math.min(1, gamma/maxOffset)) * trackR;
+    const dy = Math.max(-1, Math.min(1, beta/maxOffset)) * trackR;
+    const dot = $("levelDot");
+    dot.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    const tolerance = 6; // degrees
+    const ok = Math.abs(beta) < tolerance && Math.abs(gamma) < tolerance;
+    state.orientationOK = ok;
+    dot.classList.toggle("ok", ok);
+    $("levelMsg").textContent = ok ? "水平です。撮影してください" : "スマホを底円の真上で水平にしてください";
+    $("btnShutter").classList.toggle("ready", ok);
+  }
+
+  async function startCamera(){
+    showScreen("screen-camera");
+    try{
+      state.stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}}, audio:false});
+      $("video").srcObject = state.stream;
+    }catch(err){
+      $("levelMsg").textContent = "カメラを起動できませんでした（権限をご確認ください）";
+    }
+    if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function"){
+      try{
+        const res = await DeviceOrientationEvent.requestPermission();
+        if(res === "granted") bindOrientation();
+        else $("levelMsg").textContent = "水平ガイドには傾きセンサーの許可が必要です";
+      }catch(e){ bindOrientation(); }
+    } else {
+      bindOrientation();
+    }
+  }
+  function stopCamera(){
+    if(state.stream){ state.stream.getTracks().forEach(t=>t.stop()); state.stream=null; }
+  }
+
+  $("btnStart").onclick = startCamera;
+  $("btnCamBack").onclick = ()=>{ stopCamera(); showScreen("screen-home"); };
+  $("btnCamHelp").onclick = ()=>{
+    alert("スマホを画面が空を向くように水平に持ち、底円の真上にかざしてください。中央の丸が緑になったらシャッターを押します。");
+  };
+
+  $("btnShutter").onclick = ()=>{
+    const video = $("video");
+    const canvas = $("photoCanvas");
+    const w = video.videoWidth || 720, h = video.videoHeight || 960;
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(video, 0, 0, w, h);
+    state.imgW = w; state.imgH = h;
+    state.ring = null; state.ball = null;
+    stopCamera();
+    setupOverlay();
+    showScreen("screen-edit");
+  };
+
+  /* ---------------- edit / detection ---------------- */
+  const svgNS = "http://www.w3.org/2000/svg";
+  function setupOverlay(){
+    const svg = $("overlaySvg");
+    svg.innerHTML = "";
+    svg.setAttribute("viewBox", `0 0 ${state.imgW} ${state.imgH}`);
+    state.tagMode = "ring";
+    $("tagRing").classList.add("active","ring");
+    $("tagBall").classList.remove("active","ball");
+  }
+  $("tagRing").onclick = ()=>{ state.tagMode="ring"; $("tagRing").classList.add("active","ring"); $("tagBall").classList.remove("active","ball"); };
+  $("tagBall").onclick = ()=>{ state.tagMode="ball"; $("tagBall").classList.add("active","ball"); $("tagRing").classList.remove("active","ring"); };
+
+  function svgPoint(evt){
+    const svg = $("overlaySvg");
+    const rect = svg.getBoundingClientRect();
+    const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+    const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+    const x = (clientX - rect.left) / rect.width * state.imgW;
+    const y = (clientY - rect.top) / rect.height * state.imgH;
+    return {x,y};
+  }
+
+  // simple ray-cast edge detector from a tapped center point
+  function detectRadius(cx, cy, maxR){
+    const canvas = $("photoCanvas");
+    const ctx = canvas.getContext("2d");
+    const img = ctx.getImageData(0,0,canvas.width,canvas.height).data;
+    const W = canvas.width, H = canvas.height;
+    function colorAt(x,y){
+      x = Math.max(0, Math.min(W-1, Math.round(x)));
+      y = Math.max(0, Math.min(H-1, Math.round(y)));
+      const i = (y*W+x)*4;
+      return [img[i], img[i+1], img[i+2]];
+    }
+    const interior = colorAt(cx,cy);
+    const rays = 48;
+    const radii = [];
+    for(let a=0; a<rays; a++){
+      const theta = (a/rays)*2*Math.PI;
+      const dx = Math.cos(theta), dy = Math.sin(theta);
+      let edgeR = maxR;
+      for(let r=3; r<maxR; r+=3){
+        const c = colorAt(cx+dx*r, cy+dy*r);
+        const diff = Math.abs(c[0]-interior[0]) + Math.abs(c[1]-interior[1]) + Math.abs(c[2]-interior[2]);
+        if(diff > 85){ edgeR = r; break; }
+      }
+      radii.push(edgeR);
+    }
+    radii.sort((a,b)=>a-b);
+    return radii[Math.floor(radii.length/2)] || maxR*0.3;
+  }
+
+  function drawEditableCircle(kind, cx, cy, r){
+    const svg = $("overlaySvg");
+    const color = kind === "ring" ? "#E0A93A" : "#D64545";
+    const g = document.createElementNS(svgNS,"g");
+    g.setAttribute("data-kind", kind);
+
+    const circle = document.createElementNS(svgNS,"circle");
+    circle.setAttribute("cx",cx); circle.setAttribute("cy",cy); circle.setAttribute("r",r);
+    circle.setAttribute("fill","none"); circle.setAttribute("stroke",color);
+    circle.setAttribute("stroke-width", Math.max(state.imgW*0.006,3));
+    g.appendChild(circle);
+
+    const center = document.createElementNS(svgNS,"circle");
+    center.setAttribute("cx",cx); center.setAttribute("cy",cy); center.setAttribute("r", Math.max(state.imgW*0.012,8));
+    center.setAttribute("fill",color); center.setAttribute("style","cursor:grab;");
+    center.setAttribute("class","handle-center");
+    g.appendChild(center);
+
+    const edge = document.createElementNS(svgNS,"circle");
+    edge.setAttribute("cx",cx+r); edge.setAttribute("cy",cy); edge.setAttribute("r", Math.max(state.imgW*0.012,8));
+    edge.setAttribute("fill","#fff"); edge.setAttribute("stroke",color); edge.setAttribute("stroke-width",3);
+    edge.setAttribute("style","cursor:ew-resize;");
+    edge.setAttribute("class","handle-edge");
+    g.appendChild(edge);
+
+    svg.appendChild(g);
+
+    function update(){
+      circle.setAttribute("cx", state[kind].cx); circle.setAttribute("cy", state[kind].cy); circle.setAttribute("r", state[kind].r);
+      center.setAttribute("cx", state[kind].cx); center.setAttribute("cy", state[kind].cy);
+      edge.setAttribute("cx", state[kind].cx + state[kind].r); edge.setAttribute("cy", state[kind].cy);
+    }
+
+    let dragging = null;
+    function ptDown(which){ return (evt)=>{ evt.stopPropagation(); dragging = which; }; }
+    center.addEventListener("pointerdown", ptDown("center"));
+    edge.addEventListener("pointerdown", ptDown("edge"));
+    window.addEventListener("pointermove", (evt)=>{
+      if(!dragging) return;
+      const p = svgPoint(evt);
+      if(dragging === "center"){ state[kind].cx = p.x; state[kind].cy = p.y; }
+      else{ state[kind].r = Math.max(6, Math.hypot(p.x-state[kind].cx, p.y-state[kind].cy)); }
+      update();
+    });
+    window.addEventListener("pointerup", ()=>{ dragging=null; });
+  }
+
+  $("overlaySvg").addEventListener("click", (evt)=>{
+    if(evt.target.closest("g")) return; // ignore clicks on existing handles
+    const p = svgPoint(evt);
+    const maxR = Math.min(state.imgW, state.imgH) * 0.28;
+    const r = detectRadius(p.x, p.y, maxR);
+    state[state.tagMode] = {cx:p.x, cy:p.y, r};
+    // remove old group for this kind, redraw
+    const old = $("overlaySvg").querySelector(`g[data-kind="${state.tagMode}"]`);
+    if(old) old.remove();
+    drawEditableCircle(state.tagMode, p.x, p.y, r);
+  });
+
+  $("btnEditBack").onclick = ()=>{ showScreen("screen-home"); };
+  $("btnRetake").onclick = startCamera;
+
+  /* ---------------- judgment ---------------- */
+  function circleOverlapArea(x1,y1,r1,x2,y2,r2){
+    const d = Math.hypot(x2-x1, y2-y1);
+    if(d >= r1+r2) return 0;
+    if(d <= Math.abs(r1-r2)) return Math.PI * Math.min(r1,r2)**2;
+    const r1sq=r1*r1, r2sq=r2*r2;
+    const alpha = Math.acos((d*d+r1sq-r2sq)/(2*d*r1))*2;
+    const beta = Math.acos((d*d+r2sq-r1sq)/(2*d*r2))*2;
+    const area1 = 0.5*r1sq*(alpha-Math.sin(alpha));
+    const area2 = 0.5*r2sq*(beta-Math.sin(beta));
+    return area1+area2;
+  }
+
+  $("btnJudge").onclick = ()=>{
+    if(!state.ring || !state.ball){
+      alert("リングとボールの両方を指定してください");
+      return;
+    }
+    const overlap = circleOverlapArea(state.ring.cx, state.ring.cy, state.ring.r, state.ball.cx, state.ball.cy, state.ball.r);
+    const ballArea = Math.PI * state.ball.r * state.ball.r;
+    const percent = Math.round((overlap/ballArea)*1000)/10;
+    const d = Math.hypot(state.ball.cx-state.ring.cx, state.ball.cy-state.ring.cy);
+    const touching = d < (state.ring.r + state.ball.r);
+
+    let pass;
+    if(state.rule === "percent") pass = percent >= state.threshold;
+    else pass = touching;
+
+    state.lastVerdict = {pass, percent, touching, time: new Date()};
+
+    // draw result canvas: photo + final circles + verdict line
+    const src = $("photoCanvas");
+    const out = $("resultCanvas");
+    out.width = src.width; out.height = src.height;
+    const ctx = out.getContext("2d");
+    ctx.drawImage(src,0,0);
+    ctx.lineWidth = Math.max(src.width*0.006,3);
+    ctx.strokeStyle = "#E0A93A";
+    ctx.beginPath(); ctx.arc(state.ring.cx, state.ring.cy, state.ring.r, 0, Math.PI*2); ctx.stroke();
+    ctx.strokeStyle = "#D64545";
+    ctx.beginPath(); ctx.arc(state.ball.cx, state.ball.cy, state.ball.r, 0, Math.PI*2); ctx.stroke();
+
+    const card = $("verdictCard");
+    card.classList.toggle("ok", pass);
+    card.classList.toggle("ng", !pass);
+    $("verdictTitle").textContent = pass ? "トマリ" : "トマリでない";
+    $("verdictSub").textContent = state.rule === "percent"
+      ? `内包率 ${percent}%（基準 ${state.threshold}%以上）`
+      : (touching ? "ボールがリングに接しています" : "ボールがリングに接していません");
+    $("metricPercent").textContent = percent + "%";
+    $("metricRule").textContent = state.rule === "percent" ? `${state.threshold}%基準` : "接触基準";
+
+    showScreen("screen-result");
+  };
+
+  $("btnAdjustAgain").onclick = ()=>showScreen("screen-edit");
+  $("btnResultBack").onclick = ()=>showScreen("screen-home");
+  $("btnNextHole").onclick = startCamera;
+
+  $("btnSaveHist").onclick = ()=>{
+    if(!state.lastVerdict) return;
+    state.history.unshift({
+      hole: state.holeNumber || "-",
+      pass: state.lastVerdict.pass,
+      percent: state.lastVerdict.percent,
+      time: state.lastVerdict.time
+    });
+    renderHistory();
+    $("btnSaveHist").textContent = "保存しました ✓";
+    setTimeout(()=>{ $("btnSaveHist").textContent = "この結果を保存"; }, 1200);
+  };
+
+  /* ---------------- history ---------------- */
+  function renderHistory(){
+    const list = $("histList");
+    list.innerHTML = "";
+    $("histEmpty").style.display = state.history.length ? "none" : "block";
+    state.history.forEach(h=>{
+      const div = document.createElement("div");
+      div.className = "hist-item" + (h.pass ? "" : " ng");
+      const timeStr = h.time.toLocaleTimeString("ja-JP", {hour:"2-digit", minute:"2-digit"});
+      div.innerHTML = `<div class="h-left">ホール ${h.hole}　${timeStr}　内包率 ${h.percent}%</div><div class="h-result">${h.pass ? "トマリ" : "トマリでない"}</div>`;
+      list.appendChild(div);
+    });
+  }
+  $("btnHistory").onclick = ()=>{ renderHistory(); showScreen("screen-history"); };
+  $("btnHistBack").onclick = ()=>showScreen("screen-home");
+
+  refreshRuleChip();
+})();
+</script>
+</body>
+</html>
